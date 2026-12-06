@@ -1,64 +1,66 @@
 """Decrypt a geth keystore file into a raw private key.
 
-Replaces the old key.py / decrypt_keystore.py duplicates. Unlike the
-original decrypt_keystore.py, the password is never hardcoded and is read
-with getpass so it isn't echoed or left in shell history; the private key is
-only written to disk if --output is given.
+The password is read with getpass. The key is only revealed when asked for:
+--show prints it, --output writes it to a new owner-only file.
 """
 
 import argparse
 import getpass
 import os
+import sys
 
 from web3 import Web3
 
 import config
 
 
-def list_keystore_files(keystore_dir):
-    return sorted(f for f in os.listdir(keystore_dir) if os.path.isfile(os.path.join(keystore_dir, f)))
-
-
 def choose_keystore_file(keystore_dir):
-    files = list_keystore_files(keystore_dir)
+    files = sorted(f for f in os.listdir(keystore_dir) if os.path.isfile(os.path.join(keystore_dir, f)))
     if not files:
-        raise FileNotFoundError(f"No keystore files found in {keystore_dir}")
+        sys.exit(f"No keystore files found in {keystore_dir}")
 
     print("Keystore files:")
     for idx, name in enumerate(files, start=1):
         print(f"{idx}. {name}")
 
-    choice = int(input("Select a keystore file by number: ")) - 1
-    return os.path.join(keystore_dir, files[choice])
+    choice = input("Select a keystore file by number: ").strip()
+    if not choice.isdigit() or not 1 <= int(choice) <= len(files):
+        sys.exit("Invalid selection")
+    return os.path.join(keystore_dir, files[int(choice) - 1])
+
+
+def write_private_file(path, content):
+    # O_EXCL: never overwrite, and never follow a pre-planted link.
+    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(descriptor, "w") as f:
+        f.write(content)
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Decrypt a geth keystore file")
+    parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--keystore-dir", default=config.KEYSTORE_DIR, help="Folder to pick a keystore file from")
     parser.add_argument("--keystore-file", help="Path to a specific keystore file (skips the interactive picker)")
-    parser.add_argument("--output", help="Save the decrypted private key to this file (omit to only print it)")
+    parser.add_argument("--show", action="store_true", help="Print the private key to the terminal")
+    parser.add_argument("--output", help="Save the private key to this new file (owner read/write only)")
     args = parser.parse_args()
 
-    keystore_path = args.keystore_file or choose_keystore_file(args.keystore_dir)
+    if not args.show and not args.output:
+        parser.error("nothing to do: pass --show and/or --output FILE")
 
+    keystore_path = args.keystore_file or choose_keystore_file(args.keystore_dir)
     with open(keystore_path) as f:
         keystore = f.read()
 
-    password = getpass.getpass("Keystore password: ")
-
     try:
-        private_key = Web3().eth.account.decrypt(keystore, password)
+        private_key = Web3().eth.account.decrypt(keystore, getpass.getpass("Keystore password: "))
     except ValueError as exc:
-        print(f"Error: {exc}")
-        return
-
-    print("Decryption successful.")
-    print(f"Private key: {private_key.hex()}")
+        sys.exit(f"Error: {exc}")
 
     if args.output:
-        with open(args.output, "w") as f:
-            f.write(private_key.hex())
+        write_private_file(args.output, Web3.to_hex(private_key))
         print(f"Private key saved to {args.output}")
+    if args.show:
+        print(f"Private key: {Web3.to_hex(private_key)}")
 
 
 if __name__ == "__main__":

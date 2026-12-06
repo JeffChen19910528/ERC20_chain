@@ -1,12 +1,16 @@
-/data
-/truffleProject/build
-/truffleProject/node_modules
-
-# Runtime secrets / generated artifacts - never commit these
+# Chain data, keys and passwords - never commit these
+/data*/
+/secrets*/
+/.restore.*/
 address.txt
 password.txt
 private_key.txt
+*.key
 *.log
+
+# Build output and dependencies
+/build/
+/node_modules/
 
 # Python
 __pycache__/

@@ -1,13 +1,10 @@
 #!/bin/bash
+# One-time setup: create private data/ and secrets/ folders.
+source "$(dirname "$0")/lib.sh"
 
-mkdir data
-chmod 777 data/
-chmod 777 init.sh
-chmod 777 createAccount.sh
-chmod 777 deleteAccount.sh
-chmod 777 start.sh
-chmod 777 restore_geth.sh
-chmod 777 backup_geth.sh
+require_geth
+require jq
+ensure_dirs
+chmod 700 ./*.sh
 
-cd truffleProject
-chmod 777 compile.sh
+echo "Ready. Next: ./createAccount.sh (repeat per account), then ./init.sh"

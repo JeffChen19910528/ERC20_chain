@@ -1,0 +1,29 @@
+services:
+  geth:
+    build:
+      context: .
+      args:
+        CHAIN_UID: ${HOST_UID:-1000}
+    ports:
+      # Published on the host loopback only. Do not change to "8545:8545".
+      - "127.0.0.1:${RPC_PORT:-8545}:8545"
+    environment:
+      HTTP_ADDR: 0.0.0.0        # inside the container; see ports above
+      IPC_DIR: /tmp             # unix sockets do not work on bind mounts
+      ACCOUNTS: ${ACCOUNTS:-3}
+    volumes:
+      - chaindata:/app/data/nodes
+      - ./data/keystore:/app/data/keystore
+      - ./secrets:/app/secrets
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    stop_grace_period: 60s
+    healthcheck:
+      test: ["CMD-SHELL", "geth attach --exec 'net.peerCount > 0 && eth.blockNumber > 0' /tmp/rpc.ipc | grep -qx true"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+
+volumes:
+  chaindata:

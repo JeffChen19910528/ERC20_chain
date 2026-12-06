@@ -1,25 +1,35 @@
 #!/bin/bash
+# Create one user account.
+#   ./createAccount.sh             store the password in secrets/ for the scripts
+#   ./createAccount.sh --no-save   don't store it; Python scripts will prompt
+source "$(dirname "$0")/lib.sh"
 
-# Set the directory variable
-DIR="$PWD/data/keystore"
+save=1
+[ "${1:-}" = "--no-save" ] && save=0
 
-# Check the number of accounts in the keystore directory
-num_accounts=$(ls -1q "$DIR" | wc -l)
+require_geth
+ensure_dirs
 
-# If no accounts are present, clear the password.txt file before adding a new password
-if [ "$num_accounts" -eq 0 ]; then
-    echo "No accounts found. Clearing password.txt file."
-    > password.txt  # This empties the password.txt file
+if [ -t 0 ]; then
+    read -rsp "password (min 8 characters): " password
+    echo
+    read -rsp "repeat password: " repeat
+    echo
+    [ "$password" = "$repeat" ] || die "passwords do not match"
+else
+    IFS= read -r password || true
+fi
+[ "${#password}" -ge 8 ] || die "password must be at least 8 characters"
+
+pass_file=$(mktemp "$SECRETS_DIR/.new.XXXXXX")
+trap 'rm -f "$pass_file"' EXIT
+printf '%s' "$password" >"$pass_file"
+address=$(new_account "$KEYSTORE_DIR" "$pass_file")
+if [ "$save" -eq 1 ]; then
+    mv "$pass_file" "$SECRETS_DIR/$address.pass"
 fi
 
-# Create account
-read -p "password: " pwd
-geth --datadir "data" account new --password <(printf '%s' "$pwd")
-
-# Append the password to the password.txt file
-printf '%s\n' "$pwd" >> password.txt
-
-# Run initialization script
-./init.sh
-
-echo "Account creation and initialization completed."
+echo "Created account 0x$address"
+if chain_initialised; then
+    echo "The chain already exists: fund this account with a transfer, or rebuild with ./init.sh --reset"
+fi

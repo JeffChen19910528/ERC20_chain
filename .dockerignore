@@ -1,0 +1,7 @@
+*
+!genesis.json
+!lib.sh
+!createAccount.sh
+!init.sh
+!start.sh
+!docker-entrypoint.sh

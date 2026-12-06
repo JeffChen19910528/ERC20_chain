@@ -6,7 +6,15 @@ against different chains/paths without editing code.
 
 import os
 
-RPC_URL = os.environ.get("ETH_RPC_URL", "http://localhost:8545")
-TRUFFLE_PROJECT_DIR = os.environ.get("TRUFFLE_PROJECT_DIR", "truffleProject")
-KEYSTORE_DIR = os.environ.get("KEYSTORE_DIR", os.path.join("data", "keystore"))
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def _path(variable, *default):
+    return os.environ.get(variable, os.path.join(ROOT, *default))
+
+
+RPC_URL = os.environ.get("ETH_RPC_URL", "http://127.0.0.1:8545")
+KEYSTORE_DIR = _path("KEYSTORE_DIR", "data", "keystore")
+SECRETS_DIR = _path("SECRETS_DIR", "secrets")
+BUILD_DIR = _path("BUILD_DIR", "build")
 CONTRACT_NAME = os.environ.get("CONTRACT_NAME", "MyToken")
